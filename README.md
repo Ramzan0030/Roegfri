@@ -58,4 +58,4 @@ Gå derefter til GitHub → **Compare & pull request** → bed en anden i gruppe
 | `app/` | Selve programmet: API, database, plan, regex og UART |
 | `tests/` | pytest tests. Kør alle med `pytest` |
 | `scripts/` | `fake_uart.py`, der lader som om den er ESP32'en |
-| `run.py` | Starter hele systemet: `python run.py` |
+| `main.py` | Starter hele systemet: `python main.py` |
