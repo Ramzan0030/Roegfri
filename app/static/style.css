@@ -1,0 +1,271 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f8f5;
+    color: #263b32;
+    min-height: 100vh;
+}
+
+header {
+    padding: 25px 8%;
+    background: white;
+}
+
+.logo {
+    font-size: 27px;
+    font-weight: bold;
+    color: #26734d;
+}
+
+.logo span {
+    color: #263b32;
+}
+
+.hero {
+    text-align: center;
+    padding: 65px 20px 40px;
+}
+
+.hero h1 {
+    font-size: 44px;
+    margin-bottom: 20px;
+}
+
+.hero h1 span {
+    color: #26734d;
+}
+
+.hero p {
+    color: #68776e;
+    font-size: 17px;
+    line-height: 1.7;
+    max-width: 600px;
+    margin: auto;
+}
+
+.login-container {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    padding: 25px 20px 60px;
+    flex-wrap: wrap;
+}
+
+.login-card {
+    background: white;
+    padding: 35px;
+    width: 360px;
+    border-radius: 15px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.05);
+    text-align: center;
+}
+
+.login-card h2 {
+    margin: 15px 0;
+}
+
+.login-card p {
+    color: #68776e;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.icon {
+    font-size: 38px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #d5dfd8;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    font-size: 14px;
+}
+
+button {
+    background: #26734d;
+    color: white;
+    border: none;
+    padding: 13px 25px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    width: 100%;
+}
+
+button:hover {
+    background: #1d5c3d;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.error {
+    color: #c0392b;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.success {
+    background: #e9f6ee;
+    color: #26734d;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.warning {
+    background: #fff0ed;
+    color: #b83227;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+#dashboard {
+    max-width: 1000px;
+    margin: 0 auto 60px;
+    padding: 0 20px;
+    display: none;
+}
+
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.dashboard-header p {
+    color: #68776e;
+    margin-top: 8px;
+}
+
+.logout-button {
+    width: auto;
+    padding: 10px 20px;
+    background: #68776e;
+}
+
+.status-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.status-card,
+.chart-container,
+.plan-container,
+.consent-container,
+.contact-container {
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.04);
+    margin-bottom: 25px;
+}
+
+.status-card p {
+    color: #68776e;
+    margin-bottom: 12px;
+}
+
+.status-card h2 {
+    font-size: 32px;
+    color: #26734d;
+}
+
+.chart-container h2,
+.plan-container h2,
+.consent-container h2,
+.contact-container h2 {
+    margin-bottom: 20px;
+}
+
+.plan-container p,
+.consent-container p,
+.contact-container p {
+    color: #68776e;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.plan-container label,
+.consent-container label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.plan-container button,
+.consent-container button {
+    margin-top: 5px;
+}
+
+.plan-message {
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.secondary-button {
+    background: #68776e;
+    margin-top: 10px;
+}
+
+.secondary-button:hover {
+    background: #4f5c54;
+}
+
+.contact-user-button {
+    text-align: left;
+    margin-bottom: 10px;
+}
+
+.contact-user-button.selected {
+    background: #1d5c3d;
+    outline: 3px solid #b9dfc7;
+}
+
+.empty-message {
+    color: #68776e;
+    padding: 15px;
+    background: #f4f8f5;
+    border-radius: 8px;
+    line-height: 1.6;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #87938b;
+}
+
+@media (max-width: 700px) {
+    .hero h1 {
+        font-size: 32px;
+    }
+
+    .status-container {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .logout-button {
+        width: 100%;
+    }
+}

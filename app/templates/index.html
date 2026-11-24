@@ -1,33 +1,262 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="da">
 <head>
-  <meta charset="utf-8">
-  <title>Røgfri</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f3f6fa; margin: 0; }
-    header { background: #2f6fd6; color: white; padding: 16px 32px; font-size: 22px; }
-    main { max-width: 900px; margin: 24px auto; }
-    .boks { background: white; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-    .advarsel { background: #fdf3e7; border-left: 5px solid #e0703a; padding: 12px; margin-bottom: 16px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Røgfri - Velkommen</title>
+
+    <script src="https://cdn.plot.ly/plotly-3.0.1.min.js"></script>
+    <link rel="stylesheet" href="../static/style.css">
 </head>
+
 <body>
-  <header>Røgfri</header>
-  <main>
-    {% if tilbage <= 3 %}
-      <div class="advarsel">Boksen er snart tom. Der er {{ tilbage }} cigaretter tilbage.</div>
-    {% endif %}
 
-    <div class="boks">
-      <p>Brugt i dag: <b>{{ brugt }}</b></p>
-      <p>Dagens kvote: <b>{{ kvote }}</b></p>
-      <p>Tilbage i boksen: <b>{{ tilbage }}</b></p>
+<header>
+    <div class="logo">Røgfri<span>.</span></div>
+</header>
+
+<section class="hero">
+    <h1>Din vej til et <span>røgfrit liv</span></h1>
+
+    <p>
+        Et personligt rygestopforløb, hvor du får støtte
+        til at reducere dit cigaretforbrug i dit eget tempo.
+        Vi hjælper dig hele vejen mod et røgfrit liv.
+    </p>
+</section>
+
+<!-- Login -->
+<section class="login-container" id="loginSection">
+
+    <div class="login-card">
+
+        <div class="icon">👤</div>
+
+        <h2>Login</h2>
+
+        <p>
+            Indtast dit personlige token for at logge ind.
+            Systemet finder automatisk din brugerrolle.
+        </p>
+
+        <form id="loginForm">
+
+            <input
+                type="password"
+                id="tokenInput"
+                placeholder="Indtast dit personlige token"
+                required
+            >
+
+            <button type="submit">
+                Log ind
+            </button>
+
+        </form>
+
+        <div id="loginError" class="error"></div>
+
     </div>
 
-    <div class="boks">
-      <h3>Forbrug mod plan</h3>
-      {{ graf | safe }}
+</section>
+
+<!-- Dashboard -->
+<section id="dashboard">
+
+    <div class="dashboard-header">
+
+        <div>
+            <h2>Velkommen, <span id="username"></span></h2>
+            <p id="roleDescription"></p>
+        </div>
+
+        <button class="logout-button" id="logoutButton">
+            Log ud
+        </button>
+
     </div>
-  </main>
+
+    <!-- Brugerens dashboard -->
+    <div id="userSection" style="display:none;">
+
+        <!-- Formular til oprettelse af plan -->
+        <div class="plan-container" id="planFormContainer">
+
+            <h2>Opret din nedtrapningsplan</h2>
+
+            <p>
+                Vælg hvor mange cigaretter du må få udleveret
+                om dagen, og hvornår du ønsker at være røgfri.
+            </p>
+
+            <form id="planForm">
+
+                <label for="dailyLimitInput">
+                    Daglig grænse (antal cigaretter)
+                </label>
+
+                <input
+                    type="number"
+                    id="dailyLimitInput"
+                    min="0"
+                    step="1"
+                    placeholder="Eksempel: 10"
+                    required
+                >
+
+                <label for="startDateInput">Startdato</label>
+
+                <input
+                    type="date"
+                    id="startDateInput"
+                    required
+                >
+
+                <label for="quitDateInput">Stopdato</label>
+
+                <input
+                    type="date"
+                    id="quitDateInput"
+                    required
+                >
+
+                <button type="submit">
+                    Opret nedtrapningsplan
+                </button>
+
+                <div id="planMessage" class="plan-message"></div>
+
+            </form>
+
+        </div>
+
+        <!-- Status -->
+        <div id="statusSection" style="display:none;">
+
+            <div id="limitMessage"></div>
+
+            <div class="status-container">
+
+                <div class="status-card">
+                    <p>Daglig grænse</p>
+                    <h2 id="dailyLimit">-</h2>
+                </div>
+
+                <div class="status-card">
+                    <p>Faktisk forbrug i dag</p>
+                    <h2 id="consumed">-</h2>
+                </div>
+
+                <div class="status-card">
+                    <p>Cigaretter tilbage</p>
+                    <h2 id="remaining">-</h2>
+                </div>
+
+            </div>
+
+            <div class="chart-container">
+                <h2>Dit cigaretforbrug</h2>
+                <div id="consumptionChart"></div>
+            </div>
+
+        </div>
+
+        <!-- Samtykke -->
+        <div class="consent-container">
+
+            <h2>Del dine data med en kontaktperson</h2>
+
+            <p>
+                Du kan give en kontaktperson adgang til at følge
+                dit cigaretforbrug og din udvikling.
+                Kontaktpersonen kan kun se dine data og kan ikke
+                ændre din plan.
+            </p>
+
+            <form id="consentForm">
+
+                <label for="contactUsername">
+                    Kontaktpersonens brugernavn
+                </label>
+
+                <input
+                    type="text"
+                    id="contactUsername"
+                    placeholder="Indtast kontaktpersonens brugernavn"
+                    required
+                >
+
+                <button type="submit">
+                    Giv samtykke
+                </button>
+
+                <button
+                    type="button"
+                    class="secondary-button"
+                    id="revokeConsentButton"
+                >
+                    Træk samtykke tilbage
+                </button>
+
+                <div id="consentMessage" class="plan-message"></div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <!-- Kontaktpersonens dashboard -->
+    <div id="contactSection" style="display:none;">
+
+        <div class="contact-container">
+
+            <h2>Brugere med samtykke</h2>
+
+            <p>
+                Her kan du se de brugere, som har givet dig
+                tilladelse til at følge deres udvikling.
+            </p>
+
+            <div id="contactUsersList">
+                <p class="empty-message">Henter brugere...</p>
+            </div>
+
+        </div>
+
+        <div id="contactUserDashboard" style="display:none;">
+
+            <div class="chart-container">
+
+                <h2>Brugerens cigaretforbrug</h2>
+
+                <p id="selectedContactUsername"></p>
+
+                <div id="contactConsumptionChart"></div>
+
+            </div>
+
+            <div class="contact-container">
+
+                <h2>Nedtrapningsplaner</h2>
+
+                <div id="contactPlans"></div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<footer>
+    © 2026 Røgfri – Sammen mod et røgfrit liv
+</footer>
+
+<script src="../static/script.js"></script>
+
 </body>
 </html>
