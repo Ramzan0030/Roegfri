@@ -1,7 +1,7 @@
 import serial
 import time
 
-PORT = "COM5"           # til test på Windows. På Pi'en: "/dev/ttyUSB0"
+PORT = "/dev/ttyUSB0"          # til test på Windows. På Pi'en: "/dev/ttyUSB0"
 BAUD = 115200
 
 esp = None
