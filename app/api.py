@@ -1,389 +1,243 @@
+"""Webserver for Røgfri boksen.
 
-"""Webserver for Røgfri boksen."""
+Del 1: Hjemmesiden (HTML formularer, login gemmes i session)
+Del 2: API'et (JSON, Bearer token og roller: user, contact, device)
+"""
 
+import os
 from datetime import date, timedelta
-from functools import wraps
 
 from apiflask import APIFlask
-from flask import render_template, request, jsonify, g, abort
+from flask import render_template, request, redirect, session, flash, jsonify, abort
 
+from app import uart
+from app.plan import get_user_daily_status
 from app.db import (
-    get_plans,
-    get_events,
     get_user_by_token,
     get_user_by_username,
     create_plan,
+    get_plans,
+    create_event,
+    get_events,
     give_consent,
     revoke_consent,
     has_consent,
     get_consented_users
 )
 
-from app.plan import get_user_daily_status
+
+app = APIFlask(__name__, title="Røgfri API", version="1.0")
+app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")   # bruges til at signere session cookien
 
 
-app = APIFlask(
-    __name__,
-    title="Røgfri API",
-    version="1.0"
-)
+# Hjælpefunktioner
+
+def get_status(user_id):
+    # Dagens status, eller None hvis brugeren ikke har en aktiv plan
+    try:
+        return get_user_daily_status(user_id)
+    except ValueError:
+        return None
 
 
-# Kontrollerer brugerens Bearer token og rolle
-def require_roles(*allowed_roles):
+def chart_data(user_id):
+    # Forbrug og daglig grænse for de sidste 7 dage
+    plans = get_plans(user_id)
+    events = get_events(user_id)
+    days = []
 
-    def decorator(function):
+    for i in range(6, -1, -1):
+        day = date.today() - timedelta(days=i)
 
-        @wraps(function)
-        def wrapper(*args, **kwargs):
+        count = 0
+        for event in events:
+            if event[2] == "cigarette_dispensed" and event[3].date() == day:
+                count += 1
 
-            authorization = request.headers.get("Authorization")
+        limit = None
+        for plan in plans:
+            if plan[3] <= day <= plan[4]:
+                limit = plan[2]
 
-            if not authorization:
-                abort(401, description="Token mangler.")
+        days.append({"date": day.strftime("%d/%m"), "consumption": count, "daily_limit": limit})
 
-            parts = authorization.split()
-
-            if len(parts) != 2 or parts[0].lower() != "bearer":
-                abort(401, description="Ugyldigt tokenformat.")
-
-            user = get_user_by_token(parts[1])
-
-            if user is None:
-                abort(401, description="Ugyldigt token.")
-
-            if user[2] not in allowed_roles:
-                abort(403, description="Du har ikke adgang.")
-
-            g.current_user = user
-
-            return function(*args, **kwargs)
-
-        return wrapper
-
-    return decorator
+    return days
 
 
-# Forside
+def login_required(role):
+    # Hjemmesiden: henter den indloggede bruger fra session og tjekker rollen
+    if session.get("role") != role:
+        abort(403, description="Du har ikke adgang til denne side.")
+    return session["user_id"], session["username"]
+
+
+def check_token(*roles):
+    # API'et: finder brugeren ud fra Bearer token og tjekker rollen
+    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    user = get_user_by_token(token)
+
+    if user is None:
+        abort(401, description="Ugyldigt eller manglende token.")
+
+    if user[2] not in roles:
+        abort(403, description="Du har ikke adgang.")
+
+    return user   # (id, username, role)
+
+
+# DEL 1: HJEMMESIDEN
+
 @app.get("/")
 @app.doc(hide=True)
 def forside():
-    return render_template("index.html")
+    if session.get("role") == "user":
+        return redirect("/bruger")
+    if session.get("role") == "contact":
+        return redirect("/kontakt")
+    return render_template("login.html")
 
 
-# Vis oplysninger om den indloggede bruger
-@app.get("/api/me")
-@require_roles("user", "contact", "device")
-def get_current_user():
+@app.post("/login")
+@app.doc(hide=True)
+def login():
+    user = get_user_by_token(request.form["token"].strip())
 
-    user = g.current_user
+    if user is None or user[2] == "device":
+        flash("Forkert token.", "error")
+        return redirect("/")
 
-    return jsonify({
-        "id": user[0],
-        "username": user[1],
-        "role": user[2]
-    })
-
-
-# Hent egne nedtrapningsplaner
-@app.get("/api/my-plans")
-@require_roles("user")
-def my_plans():
-
-    user = g.current_user
-    plans = get_plans(user[0])
-
-    result = []
-
-    for plan in plans:
-        result.append({
-            "id": plan[0],
-            "user_id": plan[1],
-            "daily_limit": plan[2],
-            "start_date": plan[3].isoformat(),
-            "quit_date": plan[4].isoformat()
-        })
-
-    return jsonify(result)
+    session["user_id"] = user[0]
+    session["username"] = user[1]
+    session["role"] = user[2]
+    return redirect("/")
 
 
-# Opret en ny nedtrapningsplan
-@app.post("/api/my-plans")
-@require_roles("user")
-def create_my_plan():
+@app.post("/logout")
+@app.doc(hide=True)
+def logout():
+    session.clear()
+    return redirect("/")
 
-    user = g.current_user
-    data = request.get_json(silent=True)
 
-    if not data:
-        return jsonify({
-            "error": "Der mangler data til planen."
-        }), 400
+@app.get("/bruger")
+@app.doc(hide=True)
+def bruger():
+    user_id, username = login_required("user")
+    return render_template(
+        "bruger.html",
+        username=username,
+        status=get_status(user_id),
+        days=chart_data(user_id)
+    )
 
-    daily_limit = data.get("daily_limit")
-    start_date_value = data.get("start_date")
-    quit_date_value = data.get("quit_date")
 
-    if (
-        not isinstance(daily_limit, int)
-        or isinstance(daily_limit, bool)
-        or daily_limit < 0
-    ):
-        return jsonify({
-            "error": "Det daglige antal skal være et heltal på mindst 0."
-        }), 400
+@app.post("/bruger/plan")
+@app.doc(hide=True)
+def bruger_plan():
+    user_id, username = login_required("user")
 
     try:
-        start_date = date.fromisoformat(start_date_value)
-        quit_date = date.fromisoformat(quit_date_value)
+        daily_limit = int(request.form["daily_limit"])
+        start_date = date.fromisoformat(request.form["start_date"])
+        quit_date = date.fromisoformat(request.form["quit_date"])
+    except (KeyError, ValueError):
+        flash("Udfyld antal og datoer korrekt.", "error")
+        return redirect("/bruger")
 
-    except (TypeError, ValueError):
-        return jsonify({
-            "error": "Datoerne er ugyldige."
-        }), 400
+    if daily_limit < 0 or quit_date <= start_date:
+        flash("Antal skal være mindst 0, og stopdatoen efter startdatoen.", "error")
+        return redirect("/bruger")
 
-    if quit_date <= start_date:
-        return jsonify({
-            "error": "Stopdatoen skal være efter startdatoen."
-        }), 400
-
-    try:
-        plan_id = create_plan(
-            user[0],
-            daily_limit,
-            start_date,
-            quit_date
-        )
-
-    except Exception:
-        app.logger.exception("Kunne ikke oprette nedtrapningsplan.")
-        return jsonify({
-            "error": "Planen kunne ikke gemmes."
-        }), 500
-
-    return jsonify({
-        "message": "Din nedtrapningsplan er oprettet.",
-        "plan_id": plan_id,
-        "daily_limit": daily_limit,
-        "start_date": start_date.isoformat(),
-        "quit_date": quit_date.isoformat()
-    }), 201
+    create_plan(user_id, daily_limit, start_date, quit_date)
+    flash("Din nedtrapningsplan er oprettet.", "success")
+    return redirect("/bruger")
 
 
-# Brugeren giver samtykke til en kontaktperson
-@app.post("/api/my-consent")
-@require_roles("user")
-def create_my_consent():
+@app.post("/bruger/udlever")
+@app.doc(hide=True)
+def bruger_udlever():
+    user_id, username = login_required("user")
+    status = get_status(user_id)
 
-    user = g.current_user
-    data = request.get_json(silent=True)
+    if status is None:
+        flash("Du har ingen aktiv nedtrapningsplan i dag.", "error")
+    elif status["remaining"] <= 0:
+        flash("Du har nået din grænse for i dag.", "error")
+    elif not uart.udlever():
+        flash("Boksen kunne ikke udlevere en cigaret.", "error")
+    else:
+        create_event(user_id, "cigarette_dispensed")
+        flash("Cigaretten er udleveret.", "success")
 
-    if not data:
-        return jsonify({"error": "Der mangler data."}), 400
+    return redirect("/bruger")
 
-    contact_username = data.get("contact_username")
 
-    if not isinstance(contact_username, str) or not contact_username.strip():
-        return jsonify({
-            "error": "Indtast kontaktpersonens brugernavn."
-        }), 400
+@app.post("/bruger/samtykke")
+@app.doc(hide=True)
+def bruger_samtykke():
+    user_id, username = login_required("user")
+    contact_username = request.form["contact_username"].strip()
 
-    contact_username = contact_username.strip()
+    if request.form["handling"] == "fjern":
+        revoke_consent(user_id, contact_username)
+        flash("Kontaktpersonens adgang er fjernet.", "success")
+        return redirect("/bruger")
 
     contact = get_user_by_username(contact_username)
 
     if contact is None or contact[2] != "contact":
-        return jsonify({
-            "error": "Brugeren findes ikke som kontaktperson."
-        }), 404
+        flash("Brugeren findes ikke som kontaktperson.", "error")
+    else:
+        give_consent(user_id, contact_username)
+        flash("Du har givet kontaktpersonen adgang.", "success")
 
-    try:
-        give_consent(user[0], contact_username)
-
-    except Exception:
-        app.logger.exception("Kunne ikke gemme samtykke.")
-        return jsonify({
-            "error": "Samtykket kunne ikke gemmes."
-        }), 500
-
-    return jsonify({
-        "message": "Du har givet kontaktpersonen adgang."
-    }), 200
+    return redirect("/bruger")
 
 
-# Brugeren trækker samtykke tilbage
-@app.delete("/api/my-consent")
-@require_roles("user")
-def delete_my_consent():
+@app.get("/kontakt")
+@app.get("/kontakt/<int:user_id>")
+@app.doc(hide=True)
+def kontakt(user_id=None):
+    contact_id, contact_username = login_required("contact")
+    days = None
 
-    user = g.current_user
-    data = request.get_json(silent=True)
+    if user_id is not None:
+        if not has_consent(user_id, contact_username):
+            abort(403, description="Du har ikke samtykke til at se denne bruger.")
+        days = chart_data(user_id)
 
-    if not data:
-        return jsonify({"error": "Der mangler data."}), 400
-
-    contact_username = data.get("contact_username")
-
-    if not isinstance(contact_username, str) or not contact_username.strip():
-        return jsonify({
-            "error": "Indtast kontaktpersonens brugernavn."
-        }), 400
-
-    contact_username = contact_username.strip()
-
-    try:
-        revoke_consent(user[0], contact_username)
-
-    except Exception:
-        app.logger.exception("Kunne ikke trække samtykke tilbage.")
-        return jsonify({
-            "error": "Samtykket kunne ikke trækkes tilbage."
-        }), 500
-
-    return jsonify({
-        "message": "Kontaktpersonens adgang er fjernet."
-    }), 200
+    return render_template(
+        "kontakt.html",
+        username=contact_username,
+        users=get_consented_users(contact_username),
+        selected=user_id,
+        days=days
+    )
 
 
-# Kontaktpersonen ser listen over brugere med samtykke
-@app.get("/api/contact-users")
-@require_roles("contact")
-def contact_users():
+# DEL 2: API'ET (JSON med Bearer token)
 
-    contact = g.current_user
-    users = get_consented_users(contact[1])
-
-    result = []
-
-    for user in users:
-        result.append({
-            "id": user[0],
-            "username": user[1]
-        })
-
-    return jsonify(result)
+@app.get("/api/me")
+def api_me():
+    user = check_token("user", "contact", "device")
+    return jsonify({"id": user[0], "username": user[1], "role": user[2]})
 
 
-# Kontaktpersonen ser en brugers forbrug og plan
-@app.get("/api/contact-users/<int:user_id>/dashboard")
-@require_roles("contact")
-def contact_user_dashboard(user_id):
-
-    contact = g.current_user
-
-    # Kontroller at brugeren har givet samtykke
-    if not has_consent(user_id, contact[1]):
-        abort(403, description="Du har ikke samtykke til at se denne bruger.")
-
-    plans = get_plans(user_id)
-    events = get_events(user_id)
-
-    today = date.today()
-    dates = [
-        today - timedelta(days=i)
-        for i in range(6, -1, -1)
-    ]
-
-    labels = []
-    consumption = []
-    daily_limits = []
-
-    for current_date in dates:
-
-        count = sum(
-            1
-            for event in events
-            if event[2] == "cigarette_dispensed"
-            and event[3].date() == current_date
-        )
-
-        # Find den plan, der gælder på den pågældende dato
-        active_plan = None
-
-        for plan in plans:
-            if plan[3] <= current_date <= plan[4]:
-                active_plan = plan
-
-        labels.append(current_date.strftime("%d/%m"))
-        consumption.append(count)
-
-        if active_plan is None:
-            daily_limits.append(None)
-        else:
-            daily_limits.append(active_plan[2])
-
-    return jsonify({
-        "user_id": user_id,
-        "dates": labels,
-        "consumption": consumption,
-        "daily_limits": daily_limits,
-        "plans": [
-            {
-                "daily_limit": plan[2],
-                "start_date": plan[3].isoformat(),
-                "quit_date": plan[4].isoformat()
-            }
-            for plan in plans
-        ]
-    })
-
-
-# Hent brugerens daglige status og data til diagrammet
 @app.get("/api/my-dashboard")
-@require_roles("user")
-def my_dashboard():
+def api_my_dashboard():
+    user = check_token("user")
+    return jsonify({"daily_status": get_status(user[0]), "chart": chart_data(user[0])})
 
-    user = g.current_user
-    user_id = user[0]
+
+@app.post("/api/door-opened")
+def api_door_opened():
+    # Kaldes af ESP32 nr. 2 (rollen device), når låget åbnes
+    check_token("device")
+    data = request.get_json(silent=True) or {}
 
     try:
-        daily_status = get_user_daily_status(user_id)
+        create_event(int(data["user_id"]), "door_opened")
+    except (KeyError, ValueError):
+        return jsonify({"error": "user_id mangler."}), 400
 
-    except ValueError:
-        return jsonify({
-            "username": user[1],
-            "daily_status": None,
-            "chart": {
-                "dates": [],
-                "consumption": [],
-                "daily_limits": []
-            }
-        })
-
-    events = get_events(user_id)
-
-    today = date.today()
-
-    dates = [
-        today - timedelta(days=i)
-        for i in range(6, -1, -1)
-    ]
-
-    labels = []
-    actual_consumption = []
-    daily_limits = []
-
-    daily_limit = daily_status["daily_limit"]
-
-    for current_date in dates:
-
-        count = sum(
-            1
-            for event in events
-            if event[2] == "cigarette_dispensed"
-            and event[3].date() == current_date
-        )
-
-        labels.append(current_date.strftime("%d/%m"))
-        actual_consumption.append(count)
-        daily_limits.append(daily_limit)
-
-    return jsonify({
-        "username": user[1],
-        "daily_status": daily_status,
-        "chart": {
-            "dates": labels,
-            "consumption": actual_consumption,
-            "daily_limits": daily_limits
-        }
-    })
+    return jsonify({"message": "Hændelsen er gemt."}), 201

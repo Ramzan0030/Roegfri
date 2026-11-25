@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="hero">
+    <h1>Din vej til et <span>røgfrit liv</span></h1>
+    <p>Et personligt rygestopforløb, hvor du får støtte til at reducere dit cigaretforbrug i dit eget tempo.</p>
+</section>
+
+<section class="login-container">
+    <div class="login-card">
+        <h2>Login</h2>
+        <p>Indtast dit personlige token for at logge ind.</p>
+
+        <form method="post" action="/login">
+            <input type="password" name="token" placeholder="Dit personlige token" required>
+            <button type="submit">Log ind</button>
+        </form>
+    </div>
+</section>
+
+{% endblock %}

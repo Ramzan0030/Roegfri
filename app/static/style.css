@@ -135,7 +135,6 @@ button:disabled {
     max-width: 1000px;
     margin: 0 auto 60px;
     padding: 0 20px;
-    display: none;
 }
 
 .dashboard-header {
@@ -228,8 +227,13 @@ button:disabled {
 }
 
 .contact-user-button {
-    text-align: left;
+    display: block;
     margin-bottom: 10px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #26734d;
+    color: white;
+    text-decoration: none;
 }
 
 .contact-user-button.selected {
@@ -268,4 +272,29 @@ footer {
     .logout-button {
         width: 100%;
     }
+}
+
+/* Diagram lavet som tabel: søjlens bredde = antal cigaretter */
+.chart {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.chart th,
+.chart td {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid #e3ebe6;
+}
+
+.bar {
+    display: inline-block;
+    height: 14px;
+    margin-right: 8px;
+    border-radius: 4px;
+    background: #26734d;
+}
+
+.bar.over {
+    background: #c0392b;
 }

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section id="dashboard">
+
+    <div class="dashboard-header">
+        <h2>Velkommen, {{ username }}</h2>
+        <form method="post" action="/logout">
+            <button class="logout-button">Log ud</button>
+        </form>
+    </div>
+
+    {% if status %}
+
+        <!-- Dagens status -->
+        <div class="status-container">
+            <div class="status-card"><p>Daglig grænse</p><h2>{{ status.daily_limit }}</h2></div>
+            <div class="status-card"><p>Forbrug i dag</p><h2>{{ status.consumed }}</h2></div>
+            <div class="status-card"><p>Tilbage i dag</p><h2>{{ status.remaining }}</h2></div>
+        </div>
+
+        <!-- Udlevering via boksen -->
+        <form method="post" action="/bruger/udlever">
+            <button type="submit">Udlever en cigaret</button>
+        </form>
+
+        <div class="contact-container">
+            <h2>Dit forbrug de sidste 7 dage</h2>
+            {% include "chart.html" %}
+        </div>
+
+    {% else %}
+
+        <!-- Opret plan, hvis brugeren ikke har en aktiv plan -->
+        <div class="plan-container">
+            <h2>Opret din nedtrapningsplan</h2>
+
+            <form method="post" action="/bruger/plan">
+                <label>Daglig grænse (antal cigaretter)</label>
+                <input type="number" name="daily_limit" min="0" required>
+
+                <label>Startdato</label>
+                <input type="date" name="start_date" required>
+
+                <label>Stopdato</label>
+                <input type="date" name="quit_date" required>
+
+                <button type="submit">Opret nedtrapningsplan</button>
+            </form>
+        </div>
+
+    {% endif %}
+
+    <!-- Samtykke til kontaktperson -->
+    <div class="consent-container">
+        <h2>Del dine data med en kontaktperson</h2>
+        <p>Kontaktpersonen kan kun se dit forbrug og kan ikke ændre din plan.</p>
+
+        <form method="post" action="/bruger/samtykke">
+            <label>Kontaktpersonens brugernavn</label>
+            <input type="text" name="contact_username" required>
+
+            <button type="submit" name="handling" value="giv">Giv samtykke</button>
+            <button type="submit" name="handling" value="fjern" class="secondary-button">Træk samtykke tilbage</button>
+        </form>
+    </div>
+
+</section>
+
+{% endblock %}

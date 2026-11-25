@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section id="dashboard">
+
+    <div class="dashboard-header">
+        <h2>Velkommen, {{ username }}</h2>
+        <form method="post" action="/logout">
+            <button class="logout-button">Log ud</button>
+        </form>
+    </div>
+
+    <div class="contact-container">
+        <h2>Brugere med samtykke</h2>
+
+        {% for user in users %}
+            <a class="contact-user-button" href="/kontakt/{{ user[0] }}">{{ user[1] }}</a>
+        {% else %}
+            <p class="empty-message">Ingen brugere har givet dig samtykke endnu.</p>
+        {% endfor %}
+    </div>
+
+    {% if days %}
+        <div class="contact-container">
+            <h2>Forbrug de sidste 7 dage</h2>
+            {% include "chart.html" %}
+        </div>
+    {% endif %}
+
+</section>
+
+{% endblock %}
