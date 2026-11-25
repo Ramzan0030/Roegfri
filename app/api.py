@@ -1,3 +1,4 @@
+
 """Webserver for Røgfri boksen.
 
 Del 1: Hjemmesiden (HTML formularer, login gemmes i session)
@@ -11,6 +12,7 @@ from apiflask import APIFlask
 from flask import render_template, request, redirect, session, flash, jsonify, abort
 
 from app import uart
+from app.regex import valid_token
 from app.plan import get_user_daily_status
 from app.db import (
     get_user_by_token,
@@ -27,13 +29,10 @@ from app.db import (
 
 
 app = APIFlask(__name__, title="Røgfri API", version="1.0")
-app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")   # bruges til at signere session cookien
+app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")
 
-
-# Hjælpefunktioner
 
 def get_status(user_id):
-    # Dagens status, eller None hvis brugeren ikke har en aktiv plan
     try:
         return get_user_daily_status(user_id)
     except ValueError:
@@ -41,7 +40,6 @@ def get_status(user_id):
 
 
 def chart_data(user_id):
-    # Forbrug og daglig grænse for de sidste 7 dage
     plans = get_plans(user_id)
     events = get_events(user_id)
     days = []
@@ -65,15 +63,17 @@ def chart_data(user_id):
 
 
 def login_required(role):
-    # Hjemmesiden: henter den indloggede bruger fra session og tjekker rollen
     if session.get("role") != role:
         abort(403, description="Du har ikke adgang til denne side.")
     return session["user_id"], session["username"]
 
 
 def check_token(*roles):
-    # API'et: finder brugeren ud fra Bearer token og tjekker rollen
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
+
+    if not valid_token(token):
+        abort(401, description="Ugyldigt eller manglende token.")
+
     user = get_user_by_token(token)
 
     if user is None:
@@ -82,10 +82,8 @@ def check_token(*roles):
     if user[2] not in roles:
         abort(403, description="Du har ikke adgang.")
 
-    return user   # (id, username, role)
+    return user
 
-
-# DEL 1: HJEMMESIDEN
 
 @app.get("/")
 @app.doc(hide=True)
@@ -215,8 +213,6 @@ def kontakt(user_id=None):
     )
 
 
-# DEL 2: API'ET (JSON med Bearer token)
-
 @app.get("/api/me")
 def api_me():
     user = check_token("user", "contact", "device")
@@ -231,7 +227,6 @@ def api_my_dashboard():
 
 @app.post("/api/door-opened")
 def api_door_opened():
-    # Kaldes af ESP32 nr. 2 (rollen device), når låget åbnes
     check_token("device")
     data = request.get_json(silent=True) or {}
 
