@@ -133,7 +133,7 @@ button:disabled {
 
 #dashboard {
     max-width: 1000px;
-    margin: 0 auto 60px;
+    margin: 30px auto 60px;
     padding: 0 20px;
 }
 
@@ -297,4 +297,8 @@ footer {
 
 .bar.over {
     background: #c0392b;
+}
+
+.udlever-form {
+    margin-bottom: 20px;
 }
