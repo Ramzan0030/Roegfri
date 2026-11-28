@@ -4,20 +4,32 @@ from app import uart
 
 
 def test_ping_svarer(monkeypatch):
-    monkeypatch.setattr(uart, "send_kommando", lambda kommando: "PONG")
+    def fake_send_kommando(kommando):
+        return "PONG"
+
+    monkeypatch.setattr(uart, "send_kommando", fake_send_kommando)
     assert uart.ping() is True
 
 
 def test_ping_intet_svar(monkeypatch):
-    monkeypatch.setattr(uart, "send_kommando", lambda kommando: "")
+    def fake_send_kommando(kommando):
+        return ""
+
+    monkeypatch.setattr(uart, "send_kommando", fake_send_kommando)
     assert uart.ping() is False
 
 
 def test_udlever_ok(monkeypatch):
-    monkeypatch.setattr(uart, "send_kommando", lambda kommando: "OK")
+    def fake_send_kommando(kommando):
+        return "OK"
+
+    monkeypatch.setattr(uart, "send_kommando", fake_send_kommando)
     assert uart.udlever() is True
 
 
 def test_udlever_fejl(monkeypatch):
-    monkeypatch.setattr(uart, "send_kommando", lambda kommando: "FEJL")
+    def fake_send_kommando(kommando):
+        return "FEJL"
+
+    monkeypatch.setattr(uart, "send_kommando", fake_send_kommando)
     assert uart.udlever() is False

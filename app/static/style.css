@@ -1,4 +1,3 @@
-
 * {
     margin: 0;
     padding: 0;
@@ -274,29 +273,18 @@ footer {
     }
 }
 
-/* Diagram lavet som tabel: søjlens bredde = antal cigaretter */
-.chart {
+/* Matplotlib-graf */
+.chart-image-container {
     width: 100%;
-    border-collapse: collapse;
+    overflow: hidden;
 }
 
-.chart th,
-.chart td {
-    text-align: left;
-    padding: 8px;
-    border-bottom: 1px solid #e3ebe6;
-}
-
-.bar {
-    display: inline-block;
-    height: 14px;
-    margin-right: 8px;
-    border-radius: 4px;
-    background: #26734d;
-}
-
-.bar.over {
-    background: #c0392b;
+.consumption-chart {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
 }
 
 .udlever-form {

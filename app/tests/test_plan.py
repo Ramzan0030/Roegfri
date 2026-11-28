@@ -6,7 +6,10 @@ from app import plan
 
 def saet_dagens_data(monkeypatch, graense, forbrug):
     # Vi snyder databasen: (daglig grænse, forbrug i dag)
-    monkeypatch.setattr(plan, "get_daily_plan_data", lambda user_id: (graense, forbrug))
+    def fake_get_daily_plan_data(user_id):
+        return (graense, forbrug)
+
+    monkeypatch.setattr(plan, "get_daily_plan_data", fake_get_daily_plan_data)
 
 
 def test_under_graensen(monkeypatch):
@@ -34,7 +37,10 @@ def test_over_graensen(monkeypatch):
 
 
 def test_ingen_aktiv_plan(monkeypatch):
-    monkeypatch.setattr(plan, "get_daily_plan_data", lambda user_id: None)
+    def fake_get_daily_plan_data(user_id):
+        return None
+
+    monkeypatch.setattr(plan, "get_daily_plan_data", fake_get_daily_plan_data)
 
     with pytest.raises(ValueError):
         plan.get_user_daily_status(1)

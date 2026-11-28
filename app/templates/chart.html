@@ -1,19 +1,7 @@
-<!-- Forbrug de sidste 7 dage. Søjlens bredde = antal cigaretter -->
-<table class="chart">
-    <tr>
-        <th>Dato</th>
-        <th>Forbrug</th>
-        <th>Grænse</th>
-    </tr>
-    {% for day in days %}
-    <tr>
-        <td>{{ day.date }}</td>
-        <td>
-            <div class="bar {% if day.daily_limit is not none and day.consumption > day.daily_limit %}over{% endif %}"
-                 style="width: {{ day.consumption * 20 }}px"></div>
-            {{ day.consumption }}
-        </td>
-        <td>{{ day.daily_limit if day.daily_limit is not none else "-" }}</td>
-    </tr>
-    {% endfor %}
-</table>
+<div class="chart-image-container">
+    <img
+        class="consumption-chart"
+        src="data:image/png;base64,{{ chart_image }}"
+        alt="Graf over faktisk cigaretforbrug og daglig grænse de sidste syv dage"
+    >
+</div>
