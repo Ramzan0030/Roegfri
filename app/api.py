@@ -2,6 +2,8 @@
 
 import math
 import os
+import secrets
+import threading
 from datetime import date, timedelta
 
 from apiflask import APIFlask
@@ -27,7 +29,11 @@ from app.db import (
 
 
 app = APIFlask(__name__, title="Røgfri API", version="1.0")
-app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")
+# Uden SECRET_KEY laves en tilfældig nøgle (så logger alle ud, når serveren genstarter)
+app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+
+# Kun én udlevering ad gangen, så to hurtige klik ikke giver to cigaretter over grænsen
+udlever_laas = threading.Lock()
 
 # Login cookien kan ikke læses af JavaScript og sendes ikke med fra andre sider
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -233,20 +239,22 @@ def bruger_plan():
 @app.doc(hide=True)
 def bruger_udlever():
     user_id, username = login_required("user")
-    status = get_status(user_id)
 
-    if status is None:
-        flash("Du har ingen aktiv nedtrapningsplan i dag.", "error")
+    with udlever_laas:
+        status = get_status(user_id)
 
-    elif status["remaining"] <= 0:
-        flash("Du har nået din grænse for i dag.", "error")
+        if status is None:
+            flash("Du har ingen aktiv nedtrapningsplan i dag.", "error")
 
-    elif not uart.udlever():
-        flash("Boksen kunne ikke udlevere en cigaret.", "error")
+        elif status["remaining"] <= 0:
+            flash("Du har nået din grænse for i dag.", "error")
 
-    else:
-        create_event(user_id, "cigarette_dispensed")
-        flash("Cigaretten er udleveret.", "success")
+        elif not uart.udlever():
+            flash("Boksen kunne ikke udlevere en cigaret.", "error")
+
+        else:
+            create_event(user_id, "cigarette_dispensed")
+            flash("Cigaretten er udleveret.", "success")
 
     return redirect("/bruger")
 

@@ -3,6 +3,7 @@ import os
 import ssl
 
 from app.api import app
+from app.traade import start_ping_traad
 
 # Certifikat og nøgle til HTTPS. Laves på Pi'en med openssl og kommer aldrig i Git
 CERT = "certs/cert.pem"
@@ -31,6 +32,9 @@ if os.path.exists(CERT) and os.path.exists(KEY):
 else:
     tls = None
     print("ADVARSEL: ingen certifikat i certs/, kører uden HTTPS")
+
+# Spørger ESP32 nr. 1 hvert 5. minut, om den lever
+start_ping_traad(300)
 
 # host 0.0.0.0 = siden kan nås fra andre enheder på netværket
 # debug=False = Flask starter kun én gang, så UART porten kun åbnes én gang

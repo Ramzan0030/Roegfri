@@ -1,11 +1,17 @@
-import serial
+import threading
 import time
+
+import serial
+
 from app.regex import valid_uart_message
 
 PORT = "/dev/ttyUSB0"
 BAUD = 115200
 
 esp = None
+
+# Ping tråden og udleveringen deler samme port. Låsen sikrer, at kun én taler med ESP32 ad gangen
+uart_laas = threading.Lock()
 
 
 def forbind():
@@ -19,20 +25,22 @@ def forbind():
 
 def send_kommando(kommando):
     global esp
-    try:
-        forbindelse = forbind()
-        forbindelse.write((kommando + "\r\n").encode())
+    with uart_laas:
+        try:
+            forbindelse = forbind()
+            forbindelse.reset_input_buffer()    # smid gamle svar væk
+            forbindelse.write((kommando + "\r\n").encode())
 
-        svar = forbindelse.readline().decode().strip()
+            svar = forbindelse.readline().decode().strip()
 
-        if valid_uart_message(svar):
-            return svar
+            if valid_uart_message(svar):
+                return svar
 
-        return ""
+            return ""
 
-    except serial.SerialException:
-        esp = None
-        return ""
+        except serial.SerialException:
+            esp = None
+            return ""
 
 
 def ping():
