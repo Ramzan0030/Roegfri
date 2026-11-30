@@ -9,7 +9,8 @@ def get_connection():
     return psycopg2.connect(
         host="localhost",
         database="roegfri_db",
-        user="postgres",
+        # Appen logger ind som roegfri_app, som kun må læse og skrive data (ikke ændre tabeller)
+        user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD"),
         port="5432"
     )

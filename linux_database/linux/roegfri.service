@@ -1,0 +1,27 @@
+[Unit]
+Description=Røgfri webserver (Flask med HTTPS)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+# Kører som en almindelig bruger, aldrig som root
+User=admin
+Group=admin
+# dialout giver adgang til USB porten med ESP32 nr. 1 (/dev/ttyUSB0)
+SupplementaryGroups=dialout
+WorkingDirectory=/home/admin/roegfri
+# DB_USER, DB_PASSWORD og SECRET_KEY. Filen kan kun læses af root
+EnvironmentFile=/etc/roegfri/roegfri.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 main.py
+# Starter selv igen, hvis programmet går ned
+Restart=on-failure
+RestartSec=5
+# Ekstra beskyttelse
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
