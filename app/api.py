@@ -1,12 +1,7 @@
 """Webserver for Røgfri."""
 
 import os
-import base64
-from io import BytesIO
 from datetime import date, timedelta
-
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
 
 from apiflask import APIFlask
 from flask import render_template, request, redirect, session, flash, jsonify, abort
@@ -68,60 +63,32 @@ def chart_data(user_id):
     return days
 
 
-def make_chart_image(days):
-    """Laver et søjlediagram over forbrug og daglig grænse."""
+def chart_bars(days):
+    """Regner søjlernes højde i procent, så grafen kan tegnes i HTML uden ekstra biblioteker."""
     if not days:
         return None
 
-    fig = Figure(figsize=(8, 4), dpi=120)
-    ax = fig.subplots()
+    # Den højeste værdi (forbrug eller grænse) bliver 100 procent
+    values = [1]
+    for day in days:
+        values.append(day["consumption"])
+        if day["daily_limit"] is not None:
+            values.append(day["daily_limit"])
+    top = max(values)
 
-    dates = [day["date"] for day in days]
-    consumption = [day["consumption"] for day in days]
-    daily_limits = [day["daily_limit"] for day in days]
-    positions = list(range(len(days)))
-
-    colors = []
-
+    bars = []
     for day in days:
         limit = day["daily_limit"]
+        bars.append({
+            "date": day["date"],
+            "consumption": day["consumption"],
+            "limit": limit,
+            "height": round(day["consumption"] / top * 100),
+            "limit_pos": None if limit is None else round(limit / top * 100),
+            "over": limit is not None and day["consumption"] > limit
+        })
 
-        if limit is not None and day["consumption"] > limit:
-            colors.append("#c0392b")
-        else:
-            colors.append("#26734d")
-
-    ax.bar(
-        positions,
-        consumption,
-        color=colors,
-        label="Faktisk forbrug"
-    )
-
-    ax.plot(
-        positions,
-        daily_limits,
-        color="#263b32",
-        marker="o",
-        linestyle="--",
-        label="Daglig grænse"
-    )
-
-    ax.set_title("Cigaretforbrug de sidste 7 dage")
-    ax.set_ylabel("Antal cigaretter")
-    ax.set_xticks(positions)
-    ax.set_xticklabels(dates)
-    ax.set_ylim(bottom=0)
-    ax.grid(axis="y", alpha=0.25)
-    ax.set_axisbelow(True)
-    ax.legend()
-
-    fig.tight_layout()
-
-    image = BytesIO()
-    FigureCanvasAgg(fig).print_png(image)
-
-    return base64.b64encode(image.getvalue()).decode("ascii")
+    return bars
 
 
 def login_required(role):
@@ -193,7 +160,7 @@ def bruger():
         "bruger.html",
         username=username,
         status=get_status(user_id),
-        chart_image=make_chart_image(days)
+        chart=chart_bars(days)
     )
 
 
@@ -291,7 +258,7 @@ def kontakt(user_id=None):
         users=get_consented_users(contact_username),
         selected=user_id,
         days=days,
-        chart_image=make_chart_image(days) if days else None
+        chart=chart_bars(days)
     )
 
 

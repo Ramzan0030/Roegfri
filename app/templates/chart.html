@@ -1,7 +1,26 @@
-<div class="chart-image-container">
-    <img
-        class="consumption-chart"
-        src="data:image/png;base64,{{ chart_image }}"
-        alt="Graf over faktisk cigaretforbrug og daglig grænse de sidste syv dage"
-    >
+{% if chart %}
+<div class="chart">
+    <div class="chart-bars">
+        {% for bar in chart %}
+            <div class="chart-col">
+                <div class="chart-area">
+                    {% if bar.limit_pos is not none %}
+                        <div class="chart-limit" style="bottom: {{ bar.limit_pos }}%"></div>
+                    {% endif %}
+                    <div class="chart-bar{% if bar.over %} over{% endif %}" style="height: {{ bar.height }}%"></div>
+                </div>
+                <div class="chart-value">
+                    {{ bar.consumption }}{% if bar.limit is not none %} / {{ bar.limit }}{% endif %}
+                </div>
+                <div class="chart-date">{{ bar.date }}</div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <p class="chart-legend">
+        <span class="key ok"></span> Forbrug
+        <span class="key over"></span> Over grænsen
+        <span class="key limit"></span> Dagens grænse
+    </p>
 </div>
+{% endif %}
