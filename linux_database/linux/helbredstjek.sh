@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# helbredstjek.sh: tjekker, om de fire enheder har meldt sig inden for MAKS_TIMER
+# helbredstjek.sh: tjekker, om enhederne har meldt sig inden for MAKS_TIMER
 # Exitkoder: 0 = alle OK, 1 = mindst én enhed tavs, 2 = teknisk fejl
 set -uo pipefail
 

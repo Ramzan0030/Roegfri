@@ -1,5 +1,5 @@
 [Unit]
-Description=Roegfri: tjek om de fire enheder har meldt sig
+Description=Roegfri: tjek om enhederne har meldt sig
 After=postgresql.service
 Wants=postgresql.service
 
