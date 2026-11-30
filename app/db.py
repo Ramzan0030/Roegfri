@@ -121,11 +121,13 @@ def get_plans(user_id):
 
 
 def get_daily_plan_data(user_id):
-    # Dagens grænse og hvor mange cigaretter der er udleveret i dag
+    # Planens startgrænse og datoer, og hvor mange cigaretter der er udleveret i dag
     return run(
         """
         SELECT
             p.daily_limit,
+            p.start_date,
+            p.quit_date,
             (
                 SELECT COUNT(*)
                 FROM events e

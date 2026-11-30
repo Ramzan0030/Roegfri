@@ -8,7 +8,7 @@ from flask import render_template, request, redirect, session, flash, jsonify, a
 
 from app import uart
 from app.regex import valid_token
-from app.plan import get_user_daily_status
+from app.plan import dagens_graense, get_user_daily_status
 from app.db import (
     get_user_by_token,
     get_user_by_username,
@@ -52,7 +52,7 @@ def chart_data(user_id):
         limit = None
         for plan in plans:
             if plan[3] <= day <= plan[4]:
-                limit = plan[2]
+                limit = dagens_graense(plan[2], plan[3], plan[4], day)
 
         days.append({
             "date": day.strftime("%d/%m"),
