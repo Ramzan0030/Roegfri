@@ -85,6 +85,12 @@ def get_user_by_username(username):
     )
 
 
+def get_owner(device_id):
+    # Den bruger, som enheden (ESP32 nr. 2) hører til
+    row = run("SELECT owner_id FROM users WHERE id = %s;", (device_id,), fetch="one")
+    return row[0] if row else None
+
+
 # Planer
 
 def create_plan(user_id, daily_limit, start_date, quit_date):
@@ -163,6 +169,20 @@ def get_events(user_id):
         """,
         (user_id,),
         fetch="all"
+    )
+
+
+# Enheder
+
+def marker_set(enhed, board):
+    # Gemmer tidspunktet, hvor enheden sidst har meldt sig
+    run(
+        """
+        INSERT INTO enhed_status (enhed, board, sidst_set)
+        VALUES (%s, %s, now())
+        ON CONFLICT (enhed) DO UPDATE SET sidst_set = now();
+        """,
+        (enhed, board)
     )
 
 

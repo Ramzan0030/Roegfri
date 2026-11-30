@@ -34,6 +34,16 @@ def create_tables():
         );
 
         ALTER TABLE users ADD COLUMN IF NOT EXISTS token_hash VARCHAR(64) UNIQUE;
+
+        -- En enhed (ESP32 nr. 2) hører til én bruger: hvis boks den sidder i
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS owner_id INTEGER REFERENCES users(id);
+
+        -- Hvornår hver ESP32 sidst har meldt sig (læses af helbredstjek.sh)
+        CREATE TABLE IF NOT EXISTS enhed_status (
+            enhed TEXT PRIMARY KEY,
+            board TEXT NOT NULL,
+            sidst_set TIMESTAMPTZ NOT NULL
+        );
     """)
     print("Databasens tabeller er oprettet.")
 

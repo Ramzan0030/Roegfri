@@ -51,27 +51,61 @@ def test_bruger_maa_ikke_melde_snyd(monkeypatch):
     assert response.status_code == 403
 
 
-# Enheden (ESP32 nr. 2) melder snyd
+# Enheden (ESP32 nr. 2) melder snyd og livstegn
 
-def test_enhed_melder_snyd(monkeypatch):
+def test_enhed_melder_snyd_paa_sin_ejer(monkeypatch):
     log_ind_som(monkeypatch, "device")
     gemt = []
+
+    def fake_get_owner(device_id):
+        return 5
 
     def fake_create_event(user_id, typ):
         gemt.append((user_id, typ))
 
-    monkeypatch.setattr("app.api.create_event", fake_create_event)
+    def fake_marker_set(enhed, board):
+        pass
 
-    response = client.post("/api/door-opened", headers=TOKEN, json={"user_id": 5})
+    monkeypatch.setattr("app.api.get_owner", fake_get_owner)
+    monkeypatch.setattr("app.api.create_event", fake_create_event)
+    monkeypatch.setattr("app.api.marker_set", fake_marker_set)
+
+    # Enheden prøver at snyde med et andet user_id, men serveren bruger ejeren
+    response = client.post("/api/door-opened", headers=TOKEN, json={"user_id": 99})
 
     assert response.status_code == 201
     assert gemt == [(5, "door_opened")]
 
 
-def test_enhed_uden_user_id(monkeypatch):
+def test_enhed_uden_ejer(monkeypatch):
     log_ind_som(monkeypatch, "device")
-    response = client.post("/api/door-opened", headers=TOKEN, json={})
+
+    def fake_get_owner(device_id):
+        return None
+
+    monkeypatch.setattr("app.api.get_owner", fake_get_owner)
+    response = client.post("/api/door-opened", headers=TOKEN)
     assert response.status_code == 400
+
+
+def test_enhed_sender_livstegn(monkeypatch):
+    log_ind_som(monkeypatch, "device")
+    set = []
+
+    def fake_marker_set(enhed, board):
+        set.append(enhed)
+
+    monkeypatch.setattr("app.api.marker_set", fake_marker_set)
+    response = client.post("/api/heartbeat", headers=TOKEN)
+
+    assert response.status_code == 200
+    assert set == ["esp32_2"]
+
+
+def test_bruger_maa_ikke_sende_livstegn(monkeypatch):
+    log_ind_som(monkeypatch, "user")
+    response = client.post("/api/heartbeat", headers=TOKEN)
+    assert response.status_code == 403
 
 
 # Samtykke (GDPR artikel 9): kontaktperson uden samtykke afvises

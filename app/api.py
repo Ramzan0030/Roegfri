@@ -24,7 +24,9 @@ from app.db import (
     give_consent,
     revoke_consent,
     has_consent,
-    get_consented_users
+    get_consented_users,
+    get_owner,
+    marker_set
 )
 
 
@@ -316,13 +318,24 @@ def api_my_dashboard():
 
 @app.post("/api/door-opened")
 def api_door_opened():
-    check_token("device")
-    data = request.get_json(silent=True) or {}
+    # Enheden sender ikke selv user_id. Serveren finder ejeren ud fra tokenet,
+    # så en enhed kun kan melde snyd for den boks, den sidder i.
+    device = check_token("device")
+    owner = get_owner(device[0])
 
-    try:
-        create_event(int(data["user_id"]), "door_opened")
+    if owner is None:
+        return jsonify({"error": "Enheden har ingen ejer."}), 400
 
-    except (KeyError, ValueError):
-        return jsonify({"error": "user_id mangler."}), 400
+    create_event(owner, "door_opened")
+    marker_set("esp32_2", "esp32_2")
 
     return jsonify({"message": "Hændelsen er gemt."}), 201
+
+
+@app.post("/api/heartbeat")
+def api_heartbeat():
+    # Livstegn fra ESP32 nr. 2, så helbredstjekket kan se, at den lever
+    check_token("device")
+    marker_set("esp32_2", "esp32_2")
+
+    return jsonify({"message": "OK"}), 200
