@@ -1,0 +1,9 @@
+[Unit]
+Description=Krypteret backup af roegfri_db med restore-test
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=rygbackup
+ExecStart=/opt/rygestop/scripts/backup.sh
