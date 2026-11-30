@@ -1,26 +1,36 @@
 {% if chart %}
-<div class="chart">
-    <div class="chart-bars">
-        {% for bar in chart %}
-            <div class="chart-col">
-                <div class="chart-area">
-                    {% if bar.limit_pos is not none %}
-                        <div class="chart-limit" style="bottom: {{ bar.limit_pos }}%"></div>
-                    {% endif %}
-                    <div class="chart-bar{% if bar.over %} over{% endif %}" style="height: {{ bar.height }}%"></div>
-                </div>
-                <div class="chart-value">
-                    {{ bar.consumption }}{% if bar.limit is not none %} / {{ bar.limit }}{% endif %}
-                </div>
-                <div class="chart-date">{{ bar.date }}</div>
-            </div>
-        {% endfor %}
-    </div>
+<!-- Grafen tegnes som SVG. Python (chart_bars) har regnet alle koordinater ud -->
+<svg class="chart" viewBox="0 0 800 400" role="img" aria-label="Cigaretforbrug de sidste 7 dage">
 
-    <p class="chart-legend">
-        <span class="key ok"></span> Forbrug
-        <span class="key over"></span> Over grænsen
-        <span class="key limit"></span> Dagens grænse
-    </p>
-</div>
+    <text class="chart-title" x="420" y="22">Cigaretforbrug de sidste 7 dage</text>
+    <text class="chart-axis-label" x="16" y="190" transform="rotate(-90 16 190)">Antal cigaretter</text>
+
+    <!-- Vandrette hjælpelinjer og tal på y-aksen -->
+    {% for tick in chart.ticks %}
+        <line class="chart-grid" x1="60" x2="780" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+        <text class="chart-tick" x="50" y="{{ tick.y + 4 }}">{{ tick.value }}</text>
+    {% endfor %}
+
+    <!-- Søjler: grøn, eller rød når forbruget er over grænsen -->
+    {% for bar in chart.bars %}
+        <rect class="chart-bar{% if bar.over %} over{% endif %}"
+              x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"/>
+        <text class="chart-date" x="{{ bar.center }}" y="362">{{ bar.date }}</text>
+    {% endfor %}
+
+    <!-- Daglig grænse som stiplet linje med prikker -->
+    {% if chart.limit_points %}
+        <polyline class="chart-limit" points="{{ chart.limit_line }}"/>
+        {% for point in chart.limit_points %}
+            <circle class="chart-dot" cx="{{ point.x }}" cy="{{ point.y }}" r="5"/>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Forklaring -->
+    <rect class="chart-bar" x="600" y="44" width="16" height="12"/>
+    <text class="chart-legend" x="624" y="55">Faktisk forbrug</text>
+    <line class="chart-limit" x1="600" x2="616" y1="70" y2="70"/>
+    <circle class="chart-dot" cx="608" cy="70" r="4"/>
+    <text class="chart-legend" x="624" y="75">Daglig grænse</text>
+</svg>
 {% endif %}

@@ -273,80 +273,58 @@ footer {
     }
 }
 
-/* Graf: søjler i ren HTML og CSS. Højden regnes i Python (chart_bars) */
-.chart-bars {
-    display: flex;
-    gap: 12px;
-    align-items: flex-end;
+/* Graf tegnet som SVG. Koordinaterne regnes i Python (chart_bars) */
+.chart {
+    width: 100%;
+    height: auto;
+    background: white;
 }
 
-.chart-col {
-    flex: 1;
-    text-align: center;
+.chart-title {
+    font-size: 18px;
+    text-anchor: middle;
+    fill: #263b32;
 }
 
-.chart-area {
-    position: relative;
-    height: 200px;
-    border-bottom: 2px solid #c9d4cd;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
+.chart-axis-label,
+.chart-tick,
+.chart-date,
+.chart-legend {
+    font-size: 13px;
+    fill: #68776e;
+}
+
+.chart-axis-label,
+.chart-date {
+    text-anchor: middle;
+}
+
+.chart-tick {
+    text-anchor: end;
+}
+
+.chart-grid {
+    stroke: #263b32;
+    stroke-opacity: 0.15;
 }
 
 .chart-bar {
-    width: 70%;
-    background: #26734d;
-    border-radius: 6px 6px 0 0;
+    fill: #26734d;
 }
 
 .chart-bar.over {
-    background: #c0392b;
+    fill: #c0392b;
 }
 
 .chart-limit {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-top: 2px dashed #263b32;
+    fill: none;
+    stroke: #263b32;
+    stroke-width: 2;
+    stroke-dasharray: 8 5;
 }
 
-.chart-value {
-    margin-top: 8px;
-    font-weight: bold;
-}
-
-.chart-date {
-    color: #68776e;
-    font-size: 14px;
-}
-
-.chart-legend {
-    margin-top: 15px;
-    color: #68776e;
-    font-size: 14px;
-}
-
-.key {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin: 0 4px 0 12px;
-    vertical-align: middle;
-    border-radius: 3px;
-}
-
-.key.ok {
-    background: #26734d;
-}
-
-.key.over {
-    background: #c0392b;
-}
-
-.key.limit {
-    height: 0;
-    border-top: 2px dashed #263b32;
+.chart-dot {
+    fill: #263b32;
 }
 
 .udlever-form {

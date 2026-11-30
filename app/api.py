@@ -1,5 +1,6 @@
 """Webserver for Røgfri."""
 
+import math
 import os
 from datetime import date, timedelta
 
@@ -64,31 +65,64 @@ def chart_data(user_id):
 
 
 def chart_bars(days):
-    """Regner søjlernes højde i procent, så grafen kan tegnes i HTML uden ekstra biblioteker."""
+    """Regner koordinater til grafen, så den kan tegnes som SVG i HTML uden ekstra biblioteker.
+
+    Tegnefladen er 800 x 400. Selve grafen går fra x=60 til x=780 og fra y=40 (top) til y=340 (bund).
+    """
     if not days:
         return None
 
-    # Den højeste værdi (forbrug eller grænse) bliver 100 procent
+    left, right, top, bottom = 60, 780, 40, 340
+    height = bottom - top
+
+    # Den højeste værdi (forbrug eller grænse) bestemmer y-aksen
     values = [1]
     for day in days:
         values.append(day["consumption"])
         if day["daily_limit"] is not None:
             values.append(day["daily_limit"])
-    top = max(values)
 
+    step = max(1, math.ceil(max(values) / 5))
+    y_max = step * math.ceil(max(values) / step)
+
+    def y_pos(value):
+        return round(bottom - value / y_max * height, 1)
+
+    # Linjer og tal på y-aksen
+    ticks = []
+    for value in range(0, y_max + 1, step):
+        ticks.append({"value": value, "y": y_pos(value)})
+
+    # Én søjle pr. dag
+    slot = (right - left) / len(days)
+    bar_width = round(slot * 0.6, 1)
     bars = []
-    for day in days:
+    limit_points = []
+
+    for i, day in enumerate(days):
+        center = round(left + slot * i + slot / 2, 1)
         limit = day["daily_limit"]
+
         bars.append({
             "date": day["date"],
             "consumption": day["consumption"],
-            "limit": limit,
-            "height": round(day["consumption"] / top * 100),
-            "limit_pos": None if limit is None else round(limit / top * 100),
+            "x": round(center - bar_width / 2, 1),
+            "y": y_pos(day["consumption"]),
+            "width": bar_width,
+            "height": round(bottom - y_pos(day["consumption"]), 1),
+            "center": center,
             "over": limit is not None and day["consumption"] > limit
         })
 
-    return bars
+        if limit is not None:
+            limit_points.append({"x": center, "y": y_pos(limit)})
+
+    return {
+        "bars": bars,
+        "ticks": ticks,
+        "limit_points": limit_points,
+        "limit_line": " ".join(f"{p['x']},{p['y']}" for p in limit_points)
+    }
 
 
 def login_required(role):
