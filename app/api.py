@@ -29,6 +29,10 @@ from app.db import (
 app = APIFlask(__name__, title="Røgfri API", version="1.0")
 app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")
 
+# Login cookien kan ikke læses af JavaScript og sendes ikke med fra andre sider
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
 
 def get_status(user_id):
     try:
