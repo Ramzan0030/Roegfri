@@ -1,3 +1,4 @@
+
 import os
 import hashlib
 import secrets
@@ -9,7 +10,8 @@ def get_connection():
     return psycopg2.connect(
         host="localhost",
         database="roegfri_db",
-        user="postgres",
+        # Appen logger ind som roegfri_app, som kun må læse og skrive data (ikke ændre tabeller)
+        user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD"),
         port="5432"
     )
@@ -170,6 +172,59 @@ def get_events(user_id):
         ORDER BY event_time;
         """,
         (user_id,),
+        fetch="all"
+    )
+
+
+# GROUP BY: Tæller cigaretter pr. dag
+
+def get_daily_consumption_counts(user_id, start_day, end_day):
+    return run(
+        """
+        SELECT event_time::date AS day, COUNT(*) AS consumption
+        FROM events
+        WHERE user_id = %s
+        AND event_type = 'cigarette_dispensed'
+        AND event_time::date BETWEEN %s AND %s
+        GROUP BY event_time::date
+        ORDER BY day;
+        """,
+        (user_id, start_day, end_day),
+        fetch="all"
+    )
+
+
+# HAVING: Finder dage, hvor forbruget overstiger dagsgrænsen
+
+def get_days_over_daily_limit(user_id, start_day, end_day):
+    return run(
+        """
+        SELECT
+            e.event_time::date AS day,
+            COUNT(*) AS consumption
+        FROM events e
+        JOIN LATERAL (
+            SELECT daily_limit, start_date, quit_date
+            FROM plans
+            WHERE user_id = e.user_id
+            AND e.event_time::date BETWEEN start_date AND quit_date
+            ORDER BY start_date DESC
+            LIMIT 1
+        ) p ON TRUE
+        WHERE e.user_id = %s
+        AND e.event_type = 'cigarette_dispensed'
+        AND e.event_time::date BETWEEN %s AND %s
+        GROUP BY e.event_time::date
+        HAVING COUNT(*) > MAX(
+            ROUND(
+                p.daily_limit *
+                (p.quit_date - e.event_time::date)::numeric /
+                NULLIF(p.quit_date - p.start_date, 0)
+            )
+        )
+        ORDER BY day;
+        """,
+        (user_id, start_day, end_day),
         fetch="all"
     )
 

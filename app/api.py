@@ -1,7 +1,10 @@
+
 """Webserver for Røgfri."""
 
 import math
 import os
+import secrets
+import threading
 from datetime import date, timedelta
 
 from apiflask import APIFlask
@@ -16,7 +19,8 @@ from app.db import (
     create_plan,
     get_plans,
     create_event,
-    get_events,
+    get_daily_consumption_counts,
+    get_days_over_daily_limit,
     give_consent,
     revoke_consent,
     has_consent,
@@ -27,7 +31,11 @@ from app.db import (
 
 
 app = APIFlask(__name__, title="Røgfri API", version="1.0")
-app.secret_key = os.getenv("SECRET_KEY", "skift_denne_noegle")
+# Uden SECRET_KEY laves en tilfældig nøgle (så logger alle ud, når serveren genstarter)
+app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+
+# Kun én udlevering ad gangen, så to hurtige klik ikke giver to cigaretter over grænsen
+udlever_laas = threading.Lock()
 
 # Login cookien kan ikke læses af JavaScript og sendes ikke med fra andre sider
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -43,16 +51,27 @@ def get_status(user_id):
 
 def chart_data(user_id):
     plans = get_plans(user_id)
-    events = get_events(user_id)
+
+    start_day = date.today() - timedelta(days=6)
+    end_day = date.today()
+
+    # GROUP BY henter det samlede forbrug pr. dag fra databasen
+    daily_counts = dict(
+        get_daily_consumption_counts(user_id, start_day, end_day)
+    )
+
+    # HAVING finder dage, hvor forbruget overstiger dagsgrænsen
+    over_limit_days = {
+        row[0]
+        for row in get_days_over_daily_limit(user_id, start_day, end_day)
+    }
+
     days = []
 
     for i in range(6, -1, -1):
         day = date.today() - timedelta(days=i)
 
-        count = 0
-        for event in events:
-            if event[2] == "cigarette_dispensed" and event[3].date() == day:
-                count += 1
+        count = daily_counts.get(day, 0)
 
         limit = None
         for plan in plans:
@@ -62,7 +81,8 @@ def chart_data(user_id):
         days.append({
             "date": day.strftime("%d/%m"),
             "consumption": count,
-            "daily_limit": limit
+            "daily_limit": limit,
+            "over_limit": day in over_limit_days
         })
 
     return days
@@ -115,7 +135,7 @@ def chart_bars(days):
             "width": bar_width,
             "height": round(bottom - y_pos(day["consumption"]), 1),
             "center": center,
-            "over": limit is not None and day["consumption"] > limit
+            "over": day.get("over_limit", False)
         })
 
         if limit is not None:
@@ -233,20 +253,22 @@ def bruger_plan():
 @app.doc(hide=True)
 def bruger_udlever():
     user_id, username = login_required("user")
-    status = get_status(user_id)
 
-    if status is None:
-        flash("Du har ingen aktiv nedtrapningsplan i dag.", "error")
+    with udlever_laas:
+        status = get_status(user_id)
 
-    elif status["remaining"] <= 0:
-        flash("Du har nået din grænse for i dag.", "error")
+        if status is None:
+            flash("Du har ingen aktiv nedtrapningsplan i dag.", "error")
 
-    elif not uart.udlever():
-        flash("Boksen kunne ikke udlevere en cigaret.", "error")
+        elif status["remaining"] <= 0:
+            flash("Du har nået din grænse for i dag.", "error")
 
-    else:
-        create_event(user_id, "cigarette_dispensed")
-        flash("Cigaretten er udleveret.", "success")
+        elif not uart.udlever():
+            flash("Boksen kunne ikke udlevere en cigaret.", "error")
+
+        else:
+            create_event(user_id, "cigarette_dispensed")
+            flash("Cigaretten er udleveret.", "success")
 
     return redirect("/bruger")
 
