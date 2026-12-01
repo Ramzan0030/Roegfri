@@ -6,6 +6,7 @@ To scripts, der kører automatisk med systemd timere:
 |---|---|---|---|
 | `backup.sh` | Bilal | Krypteret backup af roegfri_db og test af at den kan gendannes | Hver nat kl. 02:30 |
 | `helbredstjek.sh` | Sahin | Tjekker at boksen (esp32_2) har sendt livstegn inden for 24 timer | Hver dag kl. 08:00 |
+| `roegfri.service` | Ramzan | Starter hjemmesiden og API'et med HTTPS | Ved opstart, genstarter ved fejl |
 
 Begge skriver til systemloggen, så resultatet kan ses med `journalctl`.
 
@@ -90,10 +91,80 @@ journalctl -t roegfri-helbredstjek -n 10 --no-pager
 
 Nu skal der stå "esp32_2 har ikke meldt sig i 48 timer". Næste livstegn fra boksen retter tidspunktet igen.
 
-## Se at timerne kører
+## 3. Hjemmesiden som tjeneste
+
+Hjemmesiden starter selv, når Pi'en tænder, og genstarter, hvis den går ned. Den kører som brugeren `admin`, ikke som root.
+
+Appen logger ind i databasen som `roegfri_app`, som kun må læse og skrive data. Brugeren `postgres` får ingen adgangskode, så den kun kan bruges med `sudo -u postgres` direkte på Pi'en.
+
+Kør alle blokke i samme SSH vindue, fordi blok 2 og 3 bruger samme kodeord.
+
+Blok 1: stop den manuelle server
+```bash
+sudo fuser -k 5000/tcp
+```
+
+Blok 2: databasebruger til appen og fjern det svage kodeord
+```bash
+NYT=$(openssl rand -hex 24)
+sudo -u postgres psql -c "CREATE ROLE roegfri_app LOGIN PASSWORD '$NYT';"
+sudo -u postgres psql -d roegfri_db \
+  -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO roegfri_app;" \
+  -c "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO roegfri_app;" \
+  -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO roegfri_app;" \
+  -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO roegfri_app;"
+sudo -u postgres psql -c "ALTER ROLE postgres PASSWORD NULL;"
+```
+
+Blok 3: hemmelighederne i en fil, som kun root kan læse
+```bash
+printf 'DB_USER=roegfri_app\nDB_PASSWORD=%s\nSECRET_KEY=%s\n' "$NYT" "$(openssl rand -hex 32)" | sudo tee /etc/roegfri/roegfri.env >/dev/null
+sudo chmod 600 /etc/roegfri/roegfri.env
+sudo chown root:root /etc/roegfri/roegfri.env
+unset NYT
+```
+
+Blok 4: installer og start tjenesten
+```bash
+cd ~/roegfri/linux_database/linux
+sed -i 's/\r$//' roegfri.service
+sudo cp roegfri.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now roegfri.service
+sleep 3
+systemctl status roegfri.service --no-pager
+```
+
+Test:
+```bash
+journalctl -u roegfri.service -n 10 --no-pager
+curl -sk https://127.0.0.1:5000 | head -5
+sudo ls -l /etc/roegfri/roegfri.env
+```
+
+Forventet: `active (running)`, "Kører med HTTPS" i loggen, HTML fra login siden og `-rw------- 1 root root` på filen. Genstart Pi'en med `sudo reboot` og tjek, at siden kommer op af sig selv.
+
+Kør et script med samme hemmeligheder, fx et nyt token til boks1:
+```bash
+cd ~/roegfri
+set -a; source <(sudo cat /etc/roegfri/roegfri.env); set +a
+python3 -m app.opret_enhed boks1 ramzan
+```
+
+Ændringer i tabellerne (`python3 -m app.init_db`) kræver `postgres`. Giv den et midlertidigt kodeord, kør scriptet og fjern kodeordet igen med `ALTER ROLE postgres PASSWORD NULL;`.
+
+Styr tjenesten:
+```bash
+sudo systemctl restart roegfri.service
+sudo systemctl stop roegfri.service
+journalctl -u roegfri.service -f
+```
+
+## Se at alt kører
 
 ```bash
 systemctl list-timers rygestop-backup.timer helbredstjek.timer
+systemctl is-enabled roegfri.service
 ```
 
 Hvis en rolle eller bruger allerede findes, skriver kommandoen "already exists". Det er ikke en fejl.
