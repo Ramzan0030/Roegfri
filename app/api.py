@@ -135,7 +135,7 @@ def chart_bars(days):
             "width": bar_width,
             "height": round(bottom - y_pos(day["consumption"]), 1),
             "center": center,
-            "over": day.get("over_limit", False)
+            "over": limit is not None and day["consumption"] > limit
         })
 
         if limit is not None:
